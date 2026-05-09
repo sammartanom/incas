@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="An archaeological adventure game exploring the lost sites of Inca civilization.">
+  <title>Inca Treasure Quest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep: #0a0500;
+      --bg-mid: #1a0e00;
+      --bg-warm: #2d1a08;
+      --parchment: #f0e6c8;
+      --parchment-dim: #c8b890;
+      --parchment-dark: #8a7a50;
+      --gold: #d4a418;
+      --gold-bright: #f0c840;
+      --gold-deep: #8a6a08;
+      --rust: #8a3010;
+      --jungle: #2d5028;
+      --shadow-deep: rgba(0,0,0,0.6);
+    }
+
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'Crimson Text', Georgia, serif;
+      background: var(--bg-deep);
+      color: var(--parchment);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+    img { display: block; max-width: 100%; }
+
+    /* Screens */
+    .screen { position: fixed; inset: 0; display: none; flex-direction: column; }
+    .screen.active { display: flex; }
+
+    /* Buttons */
+    .btn {
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 14px 28px;
+      border-radius: 4px;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      border: none;
+    }
+    .btn-primary {
+      color: var(--bg-deep);
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      box-shadow: 0 4px 14px rgba(212,164,24,0.3), inset 0 1px 0 rgba(255,255,255,0.4);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(212,164,24,0.5), inset 0 1px 0 rgba(255,255,255,0.4); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-secondary {
+      color: var(--parchment-dim);
+      background: transparent;
+      border: 1px solid rgba(212,164,24,0.4);
+    }
+    .btn-secondary:hover { background: rgba(212,164,24,0.08); border-color: var(--gold); color: var(--parchment); }
+
+    /* === START SCREEN === */
+    #start-screen {
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+      text-align: center;
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(212,164,24,0.18) 0%, transparent 60%),
+        linear-gradient(180deg, #1a0e00, #0a0500);
+      overflow-y: auto;
+    }
+    .start-content { max-width: 600px; }
+    .start-ornament {
+      font-size: 56px;
+      animation: float 3s ease-in-out infinite;
+      filter: drop-shadow(0 0 18px rgba(212,164,24,0.6));
+    }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+    .start-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(28px, 6vw, 52px);
+      font-weight: 900;
+      color: var(--gold-bright);
+      letter-spacing: 0.12em;
+      margin: 16px 0 4px;
+      text-shadow: 0 0 30px rgba(212,164,24,0.4), 0 2px 4px rgba(0,0,0,0.8);
+      line-height: 1.1;
+    }
+    .start-subtitle {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(11px, 2vw, 14px);
+      color: var(--gold);
+      letter-spacing: 0.5em;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-bottom: 24px;
+    }
+    .start-divider {
+      width: 180px; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      margin: 0 auto 24px;
+    }
+    .start-description {
+      font-size: 17px;
+      line-height: 1.7;
+      margin-bottom: 24px;
+      color: var(--parchment);
+    }
+    .start-instructions {
+      text-align: left;
+      background: rgba(212,164,24,0.06);
+      border: 1px solid rgba(212,164,24,0.22);
+      border-radius: 6px;
+      padding: 18px 22px;
+      margin-bottom: 28px;
+    }
+    .start-instructions h3 {
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      letter-spacing: 0.25em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .start-instructions p {
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--parchment-dim);
+      margin-bottom: 6px;
+    }
+    .start-instructions p:last-child { margin-bottom: 0; }
+    .start-instructions strong { color: var(--gold-bright); font-weight: 600; }
+
+    .btn-start { padding: 18px 56px; font-size: 14px; letter-spacing: 0.3em; }
+
+    .start-footer {
+      margin-top: 28px;
+    }
+    .text-link {
+      background: none;
+      border: none;
+      color: var(--gold);
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 8px 12px;
+      opacity: 0.75;
+      transition: opacity 0.15s ease, color 0.15s ease;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-color: rgba(212,164,24,0.4);
+    }
+    .text-link:hover {
+      opacity: 1;
+      color: var(--gold-bright);
+    }
+
+    /* Credits modal */
+    .credits-modal {
+      max-width: 640px !important;
+      text-align: left !important;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .credits-modal .modal-title {
+      text-align: center;
+    }
+    .credits-intro {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--parchment-dim);
+      margin-bottom: 18px;
+      text-align: center;
+    }
+    .credits-section-title {
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin: 16px 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(212,164,24,0.2);
+    }
+    .credits-section-title:first-of-type { margin-top: 4px; }
+    .credit-item {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--parchment);
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(212,164,24,0.08);
+    }
+    .credit-item:last-child { border-bottom: none; }
+    .credit-item a {
+      color: var(--gold);
+      text-decoration: none;
+      border-bottom: 1px dotted rgba(212,164,24,0.4);
+    }
+    .credit-item a:hover {
+      color: var(--gold-bright);
+      border-bottom-color: var(--gold-bright);
+    }
+    .credit-label {
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+      display: inline-block;
+      min-width: 130px;
+    }
+    .credits-modal .btn { margin-top: 18px; }
+
+    /* === HEADER (shared) === */
+    .header {
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #1a0e00, #0f0700);
+      border-bottom: 2px solid var(--gold-deep);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+      z-index: 5;
+    }
+    .header-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(13px, 2vw, 18px);
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .counter {
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      color: var(--gold);
+      letter-spacing: 0.12em;
+      background: rgba(212,164,24,0.1);
+      padding: 6px 12px;
+      border: 1px solid rgba(212,164,24,0.3);
+      border-radius: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .counter strong { color: var(--gold-bright); font-weight: 700; }
+
+    /* === MAP SCREEN === */
+    #map-screen { background: var(--bg-deep); }
+
+    .map-body { flex: 1; display: flex; min-height: 0; }
+
+    .sidebar {
+      width: 200px;
+      flex-shrink: 0;
+      background: rgba(15,8,0,0.7);
+      border-right: 1px solid rgba(212,164,24,0.15);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .sidebar.right { border-right: none; border-left: 1px solid rgba(212,164,24,0.15); }
+    .sidebar-title {
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--gold);
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid rgba(212,164,24,0.15);
+      flex-shrink: 0;
+    }
+    .sidebar-list {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: rgba(212,164,24,0.06);
+      border: 1px solid rgba(212,164,24,0.18);
+      border-radius: 4px;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+    .sidebar-item-emoji { font-size: 22px; flex-shrink: 0; line-height: 1; }
+    .sidebar-item-name { font-size: 12px; line-height: 1.3; color: var(--parchment-dim); }
+    .sidebar-empty {
+      padding: 16px;
+      font-size: 13px;
+      color: var(--parchment-dark);
+      font-style: italic;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .map-area {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background-color: #0a0500;
+    }
+    #leaflet-map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #1a0e00;
+      z-index: 1;
+    }
+    /* Sepia/vintage filter on tiles only — markers stay full color */
+    #leaflet-map .leaflet-tile-pane {
+      filter: sepia(0.45) saturate(0.75) brightness(0.88) contrast(1.05) hue-rotate(-8deg);
+    }
+    .map-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(15,8,0,0.4) 100%);
+    }
+    /* Leaflet control restyling to match theme */
+    .leaflet-control-zoom a {
+      background: rgba(26,14,0,0.92) !important;
+      color: var(--gold) !important;
+      border: 1px solid rgba(212,164,24,0.4) !important;
+      font-family: 'Cinzel', serif !important;
+      width: 32px !important;
+      height: 32px !important;
+      line-height: 30px !important;
+      font-size: 18px !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: rgba(212,164,24,0.2) !important;
+      color: var(--gold-bright) !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(15,8,0,0.85) !important;
+      color: var(--parchment-dim) !important;
+      font-size: 10px !important;
+      padding: 2px 8px !important;
+    }
+    .leaflet-control-attribution a {
+      color: var(--gold) !important;
+    }
+    /* Custom golden marker */
+    .site-marker { background: none; border: none; }
+    .site-marker-inner {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, var(--gold-bright), var(--gold-deep));
+      border: 2px solid var(--gold-bright);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.7), 0 0 14px rgba(212,164,24,0.4);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+    }
+    .site-marker-inner:hover {
+      transform: scale(1.2);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.8), 0 0 24px rgba(212,164,24,0.7);
+      z-index: 1000;
+    }
+    .site-marker-inner.completed {
+      background: radial-gradient(circle at 35% 30%, #80e060, #2d6018);
+      border-color: #a0f080;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.7), 0 0 14px rgba(96,224,96,0.5);
+    }
+    .site-marker-inner.completed::after {
+      content: '✓';
+      position: absolute;
+      color: #fff;
+      font-weight: 700;
+      font-size: 18px;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    }
+    .site-marker-inner.completed .marker-emoji { display: none; }
+    /* Tooltip */
+    .leaflet-tooltip.site-tooltip {
+      background: rgba(15,8,0,0.95);
+      color: var(--parchment);
+      border: 1px solid rgba(212,164,24,0.5);
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+    }
+    .leaflet-tooltip.site-tooltip::before { display: none; }
+    .map-instruction {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      color: var(--gold);
+      opacity: 0.6;
+      text-transform: uppercase;
+      pointer-events: none;
+      text-align: center;
+      white-space: nowrap;
+    }
+    /* === LOCATION SCREEN === */
+    #location-screen { background: var(--bg-deep); }
+    .location-body { flex: 1; display: flex; min-height: 0; }
+    .scene-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .scene-image-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 200px;
+      overflow: hidden;
+      background: var(--bg-mid);
+    }
+    .scene-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .scene-image-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 40%, var(--gold) 0%, var(--gold-deep) 30%, var(--bg-warm) 70%);
+      font-size: 96px;
+    }
+    .scene-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent 50%, rgba(15,8,0,0.7) 100%);
+      pointer-events: none;
+    }
+
+    /* Hidden treasure spot */
+    .hidden-spot {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      animation: hiddenPulse 2.4s ease-in-out infinite;
+    }
+    .hidden-spot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(212,164,24,0.35) 0%, transparent 70%);
+    }
+    .hidden-spot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 2px solid rgba(212,164,24,0.55);
+      animation: ringPulse 2.4s ease-out infinite;
+    }
+    .hidden-spot-icon {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      filter: brightness(0.4);
+      transition: filter 0.2s, transform 0.2s;
+      pointer-events: none;
+    }
+    .hidden-spot:hover .hidden-spot-icon, .hidden-spot:focus-visible .hidden-spot-icon {
+      filter: brightness(1.2) drop-shadow(0 0 12px var(--gold));
+      transform: scale(1.18);
+    }
+    @keyframes hiddenPulse {
+      0%,100% { box-shadow: 0 0 0 rgba(212,164,24,0); }
+      50% { box-shadow: 0 0 28px rgba(212,164,24,0.55); }
+    }
+    @keyframes ringPulse {
+      0% { transform: scale(0.9); opacity: 0.7; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+
+    /* Scene panel */
+    .scene-panel {
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #1a0e00, #0f0700);
+      border-top: 2px solid var(--gold-deep);
+      padding: 18px 24px 20px;
+      max-height: 50%;
+      overflow-y: auto;
+    }
+    .scene-panel.scene-1-panel {
+      max-height: 65%;
+    }
+
+    /* Scene 1 split-pane layout: photo gallery + content side by side */
+    .scene-1-split {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      background: var(--bg-deep);
+    }
+    .scene-1-photos {
+      flex: 1.1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: #0a0500;
+      border-right: 1px solid rgba(212,164,24,0.18);
+    }
+    .photo-main {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-mid);
+      cursor: zoom-in;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .photo-main img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+    .photo-main:hover img { transform: scale(1.03); }
+    .photo-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 96px;
+      background: radial-gradient(circle at 50% 40%, var(--gold) 0%, var(--gold-deep) 30%, var(--bg-warm) 70%);
+    }
+    .photo-zoom-hint {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      background: rgba(15,8,0,0.85);
+      color: var(--gold-bright);
+      padding: 7px 13px;
+      border-radius: 4px;
+      border: 1px solid rgba(212,164,24,0.4);
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      pointer-events: none;
+      opacity: 0.92;
+    }
+    .photo-thumbs {
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      background: #0a0500;
+      border-top: 1px solid rgba(212,164,24,0.15);
+    }
+    .photo-thumb {
+      flex: 1;
+      min-width: 0;
+      height: 70px;
+      border-radius: 4px;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      border: 2px solid rgba(212,164,24,0.2);
+      background: var(--bg-mid);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+      padding: 0;
+    }
+    .photo-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .photo-thumb:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+    .photo-thumb.active {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(212,164,24,0.4);
+    }
+    .photo-thumb-caption {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      background: linear-gradient(180deg, transparent, rgba(0,0,0,0.85));
+      color: var(--parchment);
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 6px 5px;
+      text-align: center;
+    }
+
+    .scene-1-content {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 22px 24px 24px;
+      background: linear-gradient(180deg, #1a0e00, #0f0700);
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.94);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+      cursor: zoom-out;
+      animation: fadeIn 0.2s ease;
+    }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      cursor: default;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      border-radius: 4px;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(15,8,0,0.9);
+      color: var(--gold-bright);
+      border: 1px solid rgba(212,164,24,0.5);
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    .lightbox-close:hover {
+      background: rgba(212,164,24,0.2);
+      transform: scale(1.1);
+    }
+    .lightbox-caption {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15,8,0,0.85);
+      color: var(--parchment);
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 8px 18px;
+      border-radius: 4px;
+      border: 1px solid rgba(212,164,24,0.3);
+    }
+
+    /* Site Details educational card */
+    .site-details {
+      margin: 14px 0 18px;
+      background: rgba(212,164,24,0.05);
+      border: 1px solid rgba(212,164,24,0.2);
+      border-radius: 6px;
+      padding: 14px 16px 16px;
+    }
+    .site-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .quick-fact {
+      background: rgba(15,8,0,0.45);
+      border: 1px solid rgba(212,164,24,0.18);
+      border-radius: 4px;
+      padding: 9px 11px;
+    }
+    .quick-fact-label {
+      font-family: 'Cinzel', serif;
+      font-size: 9px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 3px;
+      line-height: 1;
+    }
+    .quick-fact-value {
+      font-size: 13px;
+      color: var(--parchment);
+      line-height: 1.35;
+    }
+    .quick-fact.wide {
+      grid-column: 1 / -1;
+    }
+    .site-section {
+      margin-bottom: 12px;
+    }
+    .site-section:last-child { margin-bottom: 0; }
+    .site-section-title {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 5px;
+    }
+    .site-section-text {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--parchment);
+    }
+    .fun-fact-box {
+      background: rgba(212,164,24,0.1);
+      border-left: 3px solid var(--gold);
+      padding: 10px 14px;
+      border-radius: 0 4px 4px 0;
+      margin-top: 10px;
+    }
+    .fun-fact-label {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      color: var(--gold-bright);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .fun-fact-text {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--parchment);
+    }
+    .scene-badge {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    .scene-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(18px, 2.4vw, 22px);
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+    .scene-text {
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--parchment);
+      margin-bottom: 16px;
+    }
+    .scene-text em { color: var(--parchment-dim); }
+    .scene-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+    /* Scene 2 socket */
+    .socket-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .tool-socket {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 3px dashed rgba(212,164,24,0.4);
+      background: rgba(212,164,24,0.04);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      color: rgba(212,164,24,0.4);
+      transition: all 0.4s ease;
+      position: relative;
+    }
+    .tool-socket.success {
+      border-color: #80e060;
+      border-style: solid;
+      background: rgba(96,192,64,0.15);
+      box-shadow: 0 0 24px rgba(96,224,96,0.4);
+      color: var(--parchment);
+    }
+    .tool-socket.error {
+      animation: shakeBoth 0.5s ease;
+      border-color: var(--rust);
+    }
+    @keyframes shakeBoth {
+      0%,100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .socket-prompt {
+      font-size: 14px;
+      color: var(--parchment-dim);
+      font-style: italic;
+      line-height: 1.5;
+    }
+
+    /* Location inventory panel */
+    .location-inventory {
+      width: 200px;
+      flex-shrink: 0;
+      background: rgba(15,8,0,0.7);
+      border-left: 1px solid rgba(212,164,24,0.15);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .inv-section-title {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--gold);
+      padding: 14px 14px 8px;
+      border-bottom: 1px solid rgba(212,164,24,0.12);
+    }
+    .inv-list {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .inv-tool {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      background: rgba(212,164,24,0.08);
+      border: 1px solid rgba(212,164,24,0.25);
+      border-radius: 4px;
+      transition: all 0.15s ease;
+      text-align: left;
+      width: 100%;
+      color: var(--parchment);
+    }
+    .inv-tool.clickable { cursor: pointer; }
+    .inv-tool.clickable:hover {
+      background: rgba(212,164,24,0.18);
+      border-color: var(--gold);
+      transform: translateX(2px);
+    }
+    .inv-tool.clickable:active { transform: translateX(0); }
+    .inv-tool-emoji { font-size: 24px; flex-shrink: 0; line-height: 1; }
+    .inv-tool-name {
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--parchment-dim);
+      letter-spacing: 0.03em;
+    }
+    .inv-hint {
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--parchment-dark);
+      font-style: italic;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    /* === MODAL === */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal {
+      background: linear-gradient(180deg, #1a0e00, #0f0700);
+      border: 2px solid var(--gold);
+      border-radius: 8px;
+      padding: 28px 28px 22px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 80px rgba(212,164,24,0.2);
+      animation: modalIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+    .modal.success { border-color: #80e060; }
+    .modal.error { border-color: var(--rust); }
+    .modal-emoji {
+      font-size: 56px;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 0 16px rgba(212,164,24,0.4));
+      line-height: 1;
+    }
+    .modal-title {
+      font-family: 'Cinzel', serif;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.1em;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+    .modal.success .modal-title { color: #a0f080; }
+    .modal.error .modal-title { color: #f0a080; }
+    .modal-body {
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--parchment);
+      margin-bottom: 22px;
+    }
+    .modal-body strong { color: var(--gold-bright); font-weight: 600; }
+    .modal-body em { color: var(--parchment-dim); }
+
+    /* Treasure pop animation */
+    .treasure-pop {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 96px;
+      pointer-events: none;
+      z-index: 100;
+      animation: treasurePop 1.4s ease-out forwards;
+      filter: drop-shadow(0 0 24px var(--gold));
+    }
+    @keyframes treasurePop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+      30% { opacity: 1; transform: translate(-50%, -50%) scale(1.4); }
+      60% { opacity: 1; transform: translate(-50%, -90%) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -160%) scale(0.9); }
+    }
+
+    /* === WIN SCREEN === */
+    #win-screen {
+      align-items: center;
+      justify-content: flex-start;
+      padding: 40px 24px;
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(212,164,24,0.25) 0%, transparent 60%),
+        linear-gradient(180deg, #1a0e00, #0a0500);
+      overflow-y: auto;
+      text-align: center;
+    }
+    .win-content { max-width: 720px; width: 100%; margin: 0 auto; }
+    .win-crown {
+      font-size: 64px;
+      margin-bottom: 8px;
+      animation: crownFloat 3s ease-in-out infinite;
+      filter: drop-shadow(0 0 24px rgba(212,164,24,0.6));
+    }
+    @keyframes crownFloat {
+      0%,100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+    .win-title {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(26px, 5vw, 42px);
+      font-weight: 900;
+      color: var(--gold-bright);
+      letter-spacing: 0.1em;
+      text-shadow: 0 0 30px rgba(212,164,24,0.6);
+      margin-bottom: 8px;
+    }
+    .win-subtitle {
+      font-size: 17px;
+      color: var(--parchment-dim);
+      margin-bottom: 22px;
+    }
+    .win-message {
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      letter-spacing: 0.25em;
+      color: var(--gold);
+      padding: 12px 22px;
+      border: 1px solid rgba(212,164,24,0.4);
+      border-radius: 4px;
+      margin: 0 auto 30px;
+      display: inline-block;
+      text-transform: uppercase;
+    }
+    .treasure-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .treasure-card {
+      background: rgba(212,164,24,0.06);
+      border: 1px solid rgba(212,164,24,0.3);
+      border-radius: 6px;
+      padding: 18px 10px;
+      animation: cardIn 0.4s ease backwards;
+    }
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .treasure-card-emoji {
+      font-size: 36px;
+      margin-bottom: 6px;
+      filter: drop-shadow(0 0 8px rgba(212,164,24,0.4));
+      line-height: 1;
+    }
+    .treasure-card-name {
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: var(--parchment-dim);
+      line-height: 1.3;
+    }
+
+    /* === RESPONSIVE === */
+    @media (max-width: 900px) {
+      .sidebar { width: 160px; }
+      .location-inventory { width: 160px; }
+      .scene-1-content { padding: 18px 20px; }
+    }
+    @media (max-width: 720px) {
+      .sidebar { width: 130px; }
+      .location-inventory { width: 130px; }
+      .header { padding: 10px 14px; }
+      .scene-panel { padding: 14px 18px 18px; max-height: 55%; }
+      .scene-text { font-size: 14px; }
+      .sidebar-item-name, .inv-tool-name { font-size: 11px; }
+      /* Stack Scene 1 photos above content on tablets/phones */
+      .scene-1-split { flex-direction: column; }
+      .scene-1-photos {
+        flex: none;
+        height: 38vh;
+        min-height: 220px;
+        border-right: none;
+        border-bottom: 1px solid rgba(212,164,24,0.18);
+      }
+      .scene-1-content { flex: 1; padding: 18px 20px; }
+      .photo-thumbs { padding: 8px; gap: 6px; }
+      .photo-thumb { height: 56px; }
+    }
+    @media (max-width: 540px) {
+      .sidebar { display: none; }
+      .header-title { font-size: 12px; letter-spacing: 0.1em; }
+      .counter { font-size: 10px; padding: 5px 10px; letter-spacing: 0.08em; }
+      .start-instructions { padding: 14px 16px; }
+      .start-instructions p { font-size: 14px; }
+      .btn { font-size: 11px; padding: 12px 20px; letter-spacing: 0.15em; }
+      .btn-start { padding: 16px 36px; font-size: 13px; letter-spacing: 0.2em; }
+      .modal { padding: 22px 20px 18px; }
+      .modal-emoji { font-size: 44px; }
+      .modal-title { font-size: 16px; }
+      .modal-body { font-size: 14px; }
+      .scene-image-wrap { min-height: 180px; }
+      .map-instruction { font-size: 9px; padding: 5px 10px; }
+      .scene-1-photos { height: 32vh; min-height: 180px; }
+      .photo-zoom-hint { font-size: 9px; padding: 5px 10px; }
+      .quick-fact-value { font-size: 12px; }
+      .site-section-text, .fun-fact-text { font-size: 13px; }
+      .lightbox { padding: 16px; }
+      .lightbox-close { width: 38px; height: 38px; font-size: 16px; }
+      .lightbox-caption { font-size: 10px; padding: 6px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ====== START SCREEN ====== -->
+  <div id="start-screen" class="screen active">
+    <div class="start-content">
+      <div class="start-ornament">⚱️</div>
+      <h1 class="start-title">Inca Treasure Quest</h1>
+      <div class="start-subtitle">An Archaeological Adventure</div>
+      <div class="start-divider"></div>
+      <p class="start-description">
+        Journey through ten lost sites of the Inca civilization. Recover legendary artifacts hidden for centuries — and uncover the truth behind El Dorado.
+      </p>
+      <div class="start-instructions">
+        <h3>How to Play</h3>
+        <p>Click any <strong>location pin</strong> on the map to explore that site.</p>
+        <p>Each site has three scenes: read its history, use the right <strong>tool</strong> from your inventory, then find the hidden <strong>treasure</strong>.</p>
+        <p>Some sites need tools you'll only find at others — explore freely and follow the clues.</p>
+      </div>
+      <button class="btn btn-primary btn-start" onclick="startGame()">Begin Quest</button>
+      <div class="start-footer">
+        <button class="text-link" onclick="showCredits()">Image &amp; Source Credits</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== MAP SCREEN ====== -->
+  <div id="map-screen" class="screen">
+    <div class="header">
+      <div class="header-title">⚱ Inca Treasure Quest</div>
+      <div class="counter" id="map-counter">Treasures: <strong>0</strong> / 10</div>
+    </div>
+    <div class="map-body">
+      <aside class="sidebar">
+        <div class="sidebar-title">Toolkit</div>
+        <div class="sidebar-list" id="tools-list"></div>
+      </aside>
+      <div class="map-area" id="map-area">
+        <div id="leaflet-map"></div>
+        <div class="map-vignette"></div>
+        <div class="map-instruction">Click any pin to explore — drag to pan, scroll to zoom</div>
+      </div>
+      <aside class="sidebar right">
+        <div class="sidebar-title">Treasure Vault</div>
+        <div class="sidebar-list" id="treasures-list"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ====== LOCATION SCREEN ====== -->
+  <div id="location-screen" class="screen">
+    <div class="header">
+      <button class="btn btn-secondary" onclick="goToMap()">← Map</button>
+      <div class="header-title" id="location-title"></div>
+      <div class="counter" id="location-counter">Treasures: <strong>0</strong> / 10</div>
+    </div>
+    <div class="location-body" id="location-body"></div>
+  </div>
+
+  <!-- ====== WIN SCREEN ====== -->
+  <div id="win-screen" class="screen">
+    <div class="win-content">
+      <div class="win-crown">👑</div>
+      <h1 class="win-title">Quest Complete</h1>
+      <div class="win-subtitle">All ten Inca treasures recovered.</div>
+      <div class="win-message">+1 Knowledge Level Earned</div>
+      <div class="treasure-grid" id="win-treasures"></div>
+      <button class="btn btn-secondary" onclick="resetGame()">Play Again</button>
+      <div class="start-footer" style="margin-top: 18px;">
+        <button class="text-link" onclick="showCredits()">Image &amp; Source Credits</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="lightbox-root"></div>
+
+  <script>
+  /* =============================================================
+     INCA TREASURE QUEST — Game Logic
+     Self-contained, no external dependencies beyond Google Fonts.
+     ============================================================= */
+  'use strict';
+
+  // ---------- Static Data ----------
+  const TOOL_EMOJI = {
+    'Diving Suit': '🤿',
+    'Rope':         '🪢',
+    'Totem':        '🗿',
+    'Ladder':       '🪜',
+    'Machete':      '🔪',
+    'Dust Brush':   '🖌️',
+    'Crystal Skull':'💀',
+    'Torch':        '🔦',
+    'Pickaxe':      '⛏️',
+    'Rusty Key':    '🗝️'
+  };
+
+  const LOCATIONS = [
+    {
+      id: 0, name: 'Spanish Ship Wreck', pinIcon: '⛵',
+      mapX: 34, mapY: 8,
+      lat: 13.5, lng: -69.0,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Robert_Salmon_-_Ship_in_Storm.jpg',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/1/1f/Sinking_ship_in_stormy_waters_LCCN2003671662.jpg',
+      fallback: '⛵',
+      country: 'Caribbean Sea',
+      era: '1500s–1700s',
+      quickFact: 'Spanish galleons hauled stolen Inca gold back to Europe',
+      whyMatters: 'After the Spanish conquered the Inca Empire in 1533, they melted down nearly all the gold artifacts and shipped the metal home. Hurricanes and pirates sank dozens of these treasure ships, scattering Inca gold across the seafloor — where divers still find it today.',
+      funFact: 'In 1985, treasure hunter Mel Fisher located the wreck of the Atocha off the Florida Keys. The cargo was worth more than $400 million.',
+      scene1: 'You arrive at the remains of an old Spanish galleon. These ships once carried looted Inca gold to Europe, and many fell to pirates or sank in storms.',
+      scene2: 'You found the ship, but you will need a Diving Suit to explore further.',
+      tool: 'Diving Suit',
+      gives: 'Rope',
+      scene3: 'Now search the sunken ship for the hidden treasure.',
+      treasure: 'Inca Gold Vase', treasureEmoji: '🏺',
+      hiddenX: 70, hiddenY: 65
+    },
+    {
+      id: 1, name: 'Machu Picchu', pinIcon: '🏔',
+      mapX: 20, mapY: 44,
+      lat: -13.1631, lng: -72.545,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/b/b0/Machu_picchu_grande.jpg',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/5/59/Machupicchu_intihuatana.JPG',
+      fallback: '🏔',
+      country: 'Peru (Andes Mountains)',
+      era: 'Built around 1450 AD',
+      quickFact: 'Sits at 7,970 feet — almost a mile and a half above sea level',
+      whyMatters: 'Built as a royal estate for the Inca emperor Pachacuti, Machu Picchu was constructed without iron tools, mortar, or wheels. The Spanish never found it, which is why so much of it survives today.',
+      funFact: 'Yale professor Hiram Bingham announced its "discovery" to the world in 1911, but local farmers were quietly growing crops on the terraces the whole time.',
+      scene1: 'You arrive at an ancient mountain city. Most archaeologists believe Machu Picchu was constructed as an estate for the Inca emperor Pachacuti, who ruled from 1438 to 1472.',
+      scene2: 'You found a strange place where a totem mask may fit.',
+      tool: 'Totem',
+      gives: 'Ladder',
+      scene3: 'A hidden passage has been opened. Now search the place for hidden treasure.',
+      treasure: 'Inca Gold Jaguar', treasureEmoji: '🐆',
+      hiddenX: 38, hiddenY: 55
+    },
+    {
+      id: 2, name: 'Vilcabamba', pinIcon: '🌿',
+      mapX: 17, mapY: 41,
+      lat: -12.9012, lng: -73.1991,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/d/dd/Espiritu_Pampa_Archaeological_site_-_overgrown_house.jpg',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/e/e7/Espiritu_Pampa_Archaeological_site_-_restored_house.jpg',
+      fallback: '🌿',
+      country: 'Peru (cloud forest)',
+      era: '1539–1572',
+      quickFact: 'The Inca held out against Spanish forces here for almost 40 years',
+      whyMatters: 'After the Spanish captured Cusco, the surviving Inca royal family fled into the jungle and built a new capital at Vilcabamba. When the last emperor, Túpac Amaru, was captured here in 1572, the Inca Empire officially ended.',
+      funFact: 'Vilcabamba was lost for centuries. The actual location wasn\'t confirmed by archaeologists until the 1960s, at a jungle site called Espíritu Pampa.',
+      scene1: 'You arrive at an abandoned Inca settlement deep in the jungle. Vilcabamba was the last refuge of the Inca Empire until it fell to the Spaniards in 1572.',
+      scene2: 'To continue, you will need a machete to cut through the dense jungle.',
+      tool: 'Machete',
+      gives: 'Totem',
+      scene3: 'You happen upon a strange waterfall. Now search the place for hidden treasure.',
+      treasure: 'Inca Gold Face', treasureEmoji: '🎭',
+      hiddenX: 55, hiddenY: 70
+    },
+    {
+      id: 3, name: 'Sacsayhuaman', pinIcon: '🪨',
+      mapX: 29, mapY: 44,
+      lat: -13.5078, lng: -71.9818,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/c/c9/Sacsayhuam%C3%A1n%2C_Cusco%2C_Per%C3%BA%2C_2015-07-31%2C_DD_01.JPG',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/d/d1/Sacsayhuam%C3%A1n%2C_Cusco%2C_Per%C3%BA%2C_2015-07-31%2C_DD_05.JPG',
+      fallback: '🪨',
+      country: 'Peru (above Cusco)',
+      era: 'Built ~1100–1500 AD',
+      quickFact: 'Some stones weigh over 100 tons — heavier than a fully loaded Boeing 737',
+      whyMatters: 'The walls fit together so perfectly you can\'t slide a piece of paper between the stones — and there is no mortar holding them. Scientists are still studying exactly how the Inca shaped and moved these massive blocks.',
+      funFact: 'Seen from above, the city of Cusco was laid out in the shape of a puma. Sacsayhuaman forms the puma\'s head.',
+      scene1: 'You arrive at a complex of giant carved stones. Sacsayhuaman sits on the northern edge of Cusco and is famous for its massive walls — some blocks weigh over 100 tons.',
+      scene2: 'To continue, you will need a dust brush to read the ancient text on the stones.',
+      tool: 'Dust Brush',
+      gives: 'Machete',
+      scene3: 'You found a hidden back wall. Now search the place for hidden treasure.',
+      treasure: 'Inca Gold Sun', treasureEmoji: '☀️',
+      hiddenX: 45, hiddenY: 72
+    },
+    {
+      id: 4, name: 'Maras Moray', pinIcon: '🌀',
+      mapX: 23, mapY: 39,
+      lat: -13.3331, lng: -72.1869,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Peru_-_Cusco_Sacred_Valley_%26_Incan_Ruins_058_-_decending_the_steps_into_Moray_%286948770220%29.jpg',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/6/63/Peru_-_Sacred_Valley_%26_Incan_Ruins_277_-_Moray_%288118164055%29.jpg',
+      fallback: '🌀',
+      country: 'Peru (Sacred Valley)',
+      era: 'Built ~1400s AD',
+      quickFact: 'The temperature drops up to 27°F from the top terrace to the bottom',
+      whyMatters: 'Many archaeologists believe these circular terraces were an ancient agricultural laboratory. Each level created a different microclimate, allowing the Inca to test which crops grew best at different altitudes.',
+      funFact: 'Peru is home to over 3,000 varieties of potatoes — and Moray may be where the Inca developed many of them, hundreds of years before modern science.',
+      scene1: 'You arrive at unusual Inca ruins made of several terraced circular depressions. They were probably used to study how different climates affect crops.',
+      scene2: 'To continue, you will need a ladder to climb the highest terrace.',
+      tool: 'Ladder',
+      gives: 'Pickaxe',
+      scene3: 'One of the terraces looks suspicious. Now search the place for hidden treasure.',
+      treasure: 'Inca Gold Figurine', treasureEmoji: '🧿',
+      hiddenX: 50, hiddenY: 55
+    },
+    {
+      id: 5, name: 'Coricancha', pinIcon: '🏛',
+      mapX: 31, mapY: 46,
+      lat: -13.5197, lng: -71.9747,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/5/5c/Coricancha.JPG',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/d/dd/Coricancha%2C_Cusco%2C_Per%C3%BA%2C_2015-07-31%2C_DD_68.JPG',
+      fallback: '🏛',
+      country: 'Peru (Cusco)',
+      era: 'Rebuilt ~1438 AD',
+      quickFact: 'Once covered in over 700 sheets of solid gold',
+      whyMatters: 'Coricancha was the most sacred temple in the Inca Empire, dedicated to the sun god Inti. The Spanish stripped off all the gold and built a Catholic church directly on top of the foundations — both buildings still stand together today.',
+      funFact: 'Spanish accounts describe the temple gardens as filled with life-sized golden statues of llamas, corn stalks, and even butterflies.',
+      scene1: 'You arrive at Coricancha, the most important temple in the Inca Empire. It was mostly destroyed during the 16th-century war with the Spanish conquistadors.',
+      scene2: 'There is a dark corridor to the south, but you will need a torch to explore it.',
+      tool: 'Torch',
+      gives: 'Rusty Key',
+      scene3: 'You found a golden ceremonial room. Now search the place for hidden treasure.',
+      treasure: 'Inca Gold Tumi', treasureEmoji: '🗡️',
+      hiddenX: 30, hiddenY: 65
+    },
+    {
+      id: 6, name: 'El Dorado', pinIcon: '✨',
+      mapX: 22, mapY: 17,
+      lat: 4.9742, lng: -73.778,
+      image: null,
+      image2: null,
+      fallback: '🏛',
+      country: 'Colombia (legendary)',
+      era: 'Legend dates to 1500s',
+      quickFact: '"El Dorado" means "The Golden One" in Spanish',
+      whyMatters: 'The legendary city of gold drove Spanish exploration of South America for centuries. The story is most likely based on a real Muisca ritual at Lake Guatavita, where a chief covered himself in gold dust and dove into the lake.',
+      funFact: 'Treasure hunters have tried three different times to drain Lake Guatavita to find the gold below. They\'re still searching with modern sonar — and no city of gold has ever been found.',
+      scene1: 'You found the location of a legendary golden city. Some legends say El Dorado is a city built entirely of gold.',
+      scene2: 'Before the massive town gate stand two crystal skulls. You will need one more to open the gate.',
+      tool: 'Crystal Skull',
+      gives: null,
+      firstToFind: true,
+      scene3: 'You found the golden city. Now search the place for hidden treasure.',
+      treasure: 'Inca Gold Ornament', treasureEmoji: '💎',
+      hiddenX: 50, hiddenY: 50
+    },
+    {
+      id: 7, name: 'Chan Chan', pinIcon: '🏜',
+      mapX: 12, mapY: 34,
+      lat: -8.1063, lng: -79.075,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Chanchan_fishnet_ruins.JPG',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/4/44/Vast_Abobe_Ruins_at_Chan_Chan.JPG',
+      fallback: '🏜',
+      country: 'Peru (north coast)',
+      era: '850–1470 AD',
+      quickFact: 'The largest adobe (mud brick) city ever built in the Americas',
+      whyMatters: 'Chan Chan was the capital of the Chimor Empire — master goldsmiths and weavers. The Inca conquered them around 1470 and adopted many of their craft techniques into their own empire.',
+      funFact: 'It almost never rains here, which is why the mud brick walls have survived over 1,000 years. A few rare rainstorms in 1925 caused major damage to the site.',
+      scene1: 'Chan Chan was the capital of the Chimor Empire from 900 to 1470, when they were defeated and absorbed into the Inca Empire.',
+      scene2: 'There is a crack on one of the walls, but you will need a pickaxe to widen the passage.',
+      tool: 'Pickaxe',
+      gives: 'Torch',
+      scene3: 'You found a hidden corridor. Now search the place for hidden treasure.',
+      treasure: 'Inca Owl Bead', treasureEmoji: '🦉',
+      hiddenX: 60, hiddenY: 65
+    },
+    {
+      id: 8, name: 'Caral', pinIcon: '🏛',
+      mapX: 14, mapY: 38,
+      lat: -10.893, lng: -77.5202,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/7/75/Caral_Peru.JPG',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/c/c1/Caral_1.JPG',
+      fallback: '🏛',
+      country: 'Peru (Supe Valley)',
+      era: '2627–2000 BCE',
+      quickFact: 'Built around the same time as the Egyptian pyramids — over 4,500 years ago',
+      whyMatters: 'Caral is the oldest known civilization in the Americas. Excavations in the 1990s revealed that it was much older than anyone thought, completely changing what we know about ancient American history.',
+      funFact: 'Archaeologists have found no weapons of war here. Caral may have been a peaceful civilization that traded with neighbors instead of fighting them.',
+      scene1: 'You arrive at the remains of an ancient town. Caral is the oldest known city in the Americas and a major site of the Norte Chico civilization.',
+      scene2: 'You find a place with a deep hole, but you will need rope to go down.',
+      tool: 'Rope',
+      gives: 'Dust Brush',
+      scene3: 'There is a secret chamber. Now search the place for hidden treasure.',
+      treasure: 'Venus of Frias', treasureEmoji: '🗿',
+      hiddenX: 40, hiddenY: 65
+    },
+    {
+      id: 9, name: 'Sacred Valley', pinIcon: '⛰',
+      mapX: 26, mapY: 42,
+      lat: -13.4172, lng: -71.8458,
+      image: 'https://upload.wikimedia.org/wikipedia/commons/6/6d/Pisac_Terrassen_-_Terraces_of_Pisac.jpg',
+      image2: 'https://upload.wikimedia.org/wikipedia/commons/d/d7/Pisac%2C_vista_del_valle%2C_2023_%2801%29.jpg',
+      fallback: '⛰',
+      country: 'Peru (north of Cusco)',
+      era: '1400s–1500s AD',
+      quickFact: '60 miles long, following the Urubamba River',
+      whyMatters: 'The Sacred Valley was the agricultural heart of the Inca Empire. Its mild climate and fertile soil produced the corn, potatoes, and quinoa that fed millions of people across the empire.',
+      funFact: 'The river running through the valley was sacred to the Inca. They called it Willkamayu — "sacred river" in Quechua, the language of the Inca that millions of people in Peru still speak today.',
+      scene1: 'The Sacred Valley of the Incas runs through the Andes of Peru, about twenty kilometers north of the Inca capital of Cusco.',
+      scene2: 'One of the slopes holds a curious door, but you will need a key to open it.',
+      tool: 'Rusty Key',
+      gives: 'Crystal Skull',
+      scene3: 'Behind the door, there is a dusty room. Now search the place for hidden treasure.',
+      treasure: 'Inca Gold Vessel', treasureEmoji: '🫙',
+      hiddenX: 55, hiddenY: 60
+    }
+  ];
+
+  // ---------- Game State ----------
+  const state = {
+    inventory: new Set(['Diving Suit']),
+    treasures: [],            // [{ name, emoji }]
+    completed: new Set(),     // location ids
+    currentLocation: null,
+    currentScene: 1,
+    busy: false               // prevents double-clicks during transitions
+  };
+
+  // ---------- Helpers ----------
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+  }
+
+  // Escape for use as a single-quoted JS string literal inside an HTML double-quoted attribute
+  function jsAttr(s) {
+    return String(s)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    $(id).classList.add('active');
+  }
+
+  function updateCounters() {
+    const html = `Treasures: <strong>${state.treasures.length}</strong> / 10`;
+    $('map-counter').innerHTML = html;
+    $('location-counter').innerHTML = html;
+  }
+
+  // ---------- Navigation ----------
+  function startGame() {
+    state.busy = false;
+    showScreen('map-screen');
+    renderMap();
+  }
+
+  function goToMap() {
+    state.currentLocation = null;
+    state.currentScene = 1;
+    state.busy = false;
+    showScreen('map-screen');
+    renderMap();
+  }
+
+  function resetGame() {
+    state.inventory = new Set(['Diving Suit']);
+    state.treasures = [];
+    state.completed = new Set();
+    state.currentLocation = null;
+    state.currentScene = 1;
+    state.busy = false;
+    closeModal();
+    showScreen('start-screen');
+    renderMap();
+  }
+
+  // ---------- Map ----------
+  function renderMap() {
+    updateCounters();
+
+    // Tools sidebar
+    const toolsList = $('tools-list');
+    const tools = Array.from(state.inventory);
+    if (tools.length === 0) {
+      toolsList.innerHTML = '<div class="sidebar-empty">No tools yet</div>';
+    } else {
+      toolsList.innerHTML = tools.map(t => `
+        <div class="sidebar-item">
+          <span class="sidebar-item-emoji">${TOOL_EMOJI[t] || '?'}</span>
+          <span class="sidebar-item-name">${escapeHtml(t)}</span>
+        </div>
+      `).join('');
+    }
+
+    // Treasures sidebar
+    const treasuresList = $('treasures-list');
+    if (state.treasures.length === 0) {
+      treasuresList.innerHTML = '<div class="sidebar-empty">No treasures yet</div>';
+    } else {
+      treasuresList.innerHTML = state.treasures.map(t => `
+        <div class="sidebar-item">
+          <span class="sidebar-item-emoji">${t.emoji}</span>
+          <span class="sidebar-item-name">${escapeHtml(t.name)}</span>
+        </div>
+      `).join('');
+    }
+
+    // Initialize/update Leaflet map
+    initOrUpdateMap();
+  }
+
+  // ---------- Leaflet Map ----------
+  let _map = null;
+  const _markers = {};
+
+  function initOrUpdateMap() {
+    if (typeof L === 'undefined') {
+      // Leaflet script may not have loaded yet — try again shortly
+      setTimeout(initOrUpdateMap, 100);
+      return;
+    }
+
+    if (!_map) {
+      _map = L.map('leaflet-map', {
+        center: [-5.0, -73.0],
+        zoom: 4,
+        minZoom: 3,
+        maxZoom: 14,
+        zoomControl: true,
+        attributionControl: true,
+        worldCopyJump: false
+      });
+
+      // CartoDB Voyager tiles — warm tones, free, well-attributed
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 19
+      }).addTo(_map);
+
+      // Add a marker for each location
+      LOCATIONS.forEach(loc => {
+        const marker = L.marker([loc.lat, loc.lng], {
+          icon: makeMarkerIcon(loc, false),
+          title: loc.name,
+          riseOnHover: true,
+          riseOffset: 250
+        }).addTo(_map);
+
+        marker.bindTooltip(loc.name, {
+          className: 'site-tooltip',
+          direction: 'top',
+          offset: [0, -18],
+          opacity: 1
+        });
+
+        marker.on('click', () => enterLocation(loc.id));
+        _markers[loc.id] = marker;
+      });
+
+      // Fit bounds so all markers are visible
+      const bounds = L.latLngBounds(LOCATIONS.map(loc => [loc.lat, loc.lng]));
+      _map.fitBounds(bounds, { padding: [50, 50], maxZoom: 6 });
+    } else {
+      // Map exists — update markers to reflect completion state
+      LOCATIONS.forEach(loc => {
+        if (_markers[loc.id]) {
+          _markers[loc.id].setIcon(makeMarkerIcon(loc, state.completed.has(loc.id)));
+        }
+      });
+      // Recalc size when returning from another screen
+      setTimeout(() => _map.invalidateSize(), 60);
+    }
+  }
+
+  function makeMarkerIcon(loc, completed) {
+    return L.divIcon({
+      className: 'site-marker',
+      html: `<div class="site-marker-inner${completed ? ' completed' : ''}">
+               <span class="marker-emoji">${loc.pinIcon}</span>
+             </div>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+  }
+
+  // ---------- Location ----------
+  function enterLocation(id) {
+    if (state.busy) return;
+    state.currentLocation = id;
+    state.currentScene = 1;
+    showScreen('location-screen');
+    renderLocation();
+  }
+
+  function renderLocation() {
+    const loc = LOCATIONS[state.currentLocation];
+    if (!loc) return;
+
+    $('location-title').textContent = loc.name;
+    updateCounters();
+
+    const body = $('location-body');
+    const isCompleted = state.completed.has(loc.id);
+
+    if (state.currentScene === 1) {
+      body.innerHTML = renderScene1(loc, isCompleted);
+    } else if (state.currentScene === 2) {
+      body.innerHTML = renderScene2(loc, isCompleted);
+    } else if (state.currentScene === 3) {
+      body.innerHTML = renderScene3(loc, isCompleted);
+    }
+  }
+
+  // ---------- Scene 1: Split-pane with photo gallery + educational content ----------
+  function renderScene1(loc, isCompleted) {
+    const photos = [
+      loc.image  && { src: loc.image,  label: 'The Site' },
+      loc.image2 && { src: loc.image2, label: 'Up Close' }
+    ].filter(Boolean);
+
+    const hasPhotos = photos.length > 0;
+    const mainSrc = hasPhotos ? photos[0].src : '';
+    const mainLabel = hasPhotos ? photos[0].label : '';
+
+    const photoHtml = hasPhotos ? `
+      <div class="scene-1-photos">
+        <div class="photo-main" onclick="openLightbox(document.getElementById('photo-main-img').src, '${jsAttr(loc.name)}')">
+          <img id="photo-main-img" src="${escapeHtml(mainSrc)}" alt="${escapeHtml(loc.name)} — ${escapeHtml(mainLabel)}"
+               onerror="this.style.display='none'; var fb=document.getElementById('photo-fallback'); if(fb) fb.style.display='flex';">
+          <div id="photo-fallback" class="photo-fallback" style="display:none;">${loc.fallback}</div>
+          <div class="photo-zoom-hint">⤢ Click to enlarge</div>
+        </div>
+        ${photos.length > 1 ? `
+          <div class="photo-thumbs">
+            ${photos.map((p, i) => `
+              <button class="photo-thumb${i === 0 ? ' active' : ''}" onclick="swapPhoto(${i}, '${jsAttr(p.src)}', '${jsAttr(p.label)}')">
+                <img src="${escapeHtml(p.src)}" alt="${escapeHtml(p.label)}" onerror="this.style.opacity='0.3';">
+                <div class="photo-thumb-caption">${escapeHtml(p.label)}</div>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+    ` : `
+      <div class="scene-1-photos">
+        <div class="photo-main">
+          <div class="photo-fallback">${loc.fallback}</div>
+        </div>
+      </div>
+    `;
+
+    const detailsHtml = `
+      <div class="site-details">
+        <div class="site-quick-grid">
+          <div class="quick-fact">
+            <div class="quick-fact-label">Where</div>
+            <div class="quick-fact-value">${escapeHtml(loc.country)}</div>
+          </div>
+          <div class="quick-fact">
+            <div class="quick-fact-label">When</div>
+            <div class="quick-fact-value">${escapeHtml(loc.era)}</div>
+          </div>
+          <div class="quick-fact wide">
+            <div class="quick-fact-label">Did You Know</div>
+            <div class="quick-fact-value">${escapeHtml(loc.quickFact)}</div>
+          </div>
+        </div>
+        <div class="site-section">
+          <div class="site-section-title">Why It Matters</div>
+          <div class="site-section-text">${escapeHtml(loc.whyMatters)}</div>
+        </div>
+        <div class="fun-fact-box">
+          <div class="fun-fact-label">★ Fun Fact</div>
+          <div class="fun-fact-text">${escapeHtml(loc.funFact)}</div>
+        </div>
+      </div>
+    `;
+
+    return `
+      <div class="scene-1-split">
+        ${photoHtml}
+        <div class="scene-1-content">
+          <div class="scene-badge">Scene 1 — Discovery</div>
+          <div class="scene-title">${escapeHtml(loc.name)}</div>
+          <div class="scene-text">${escapeHtml(loc.scene1)}${isCompleted ? '<br><br><em>You have already explored this site.</em>' : ''}</div>
+          ${detailsHtml}
+          <div class="scene-actions">
+            ${isCompleted ? '' : '<button class="btn btn-primary" onclick="advanceScene()">Explore Further</button>'}
+            <button class="btn btn-secondary" onclick="goToMap()">Leave</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------- Scene 2: Tool use ----------
+  function renderScene2(loc, isCompleted) {
+    const sceneImg = loc.image2 || loc.image;
+    const imgHtml = sceneImg
+      ? `<img class="scene-image" src="${escapeHtml(sceneImg)}" alt="${escapeHtml(loc.name)}"
+           onerror="this.style.display='none'; var fb=this.nextElementSibling; if(fb) fb.style.display='flex';">
+         <div class="scene-image-fallback" style="display:none;">${loc.fallback}</div>`
+      : `<div class="scene-image-fallback">${loc.fallback}</div>`;
+
+    return `
+      <div class="scene-area">
+        <div class="scene-image-wrap">
+          ${imgHtml}
+          <div class="scene-overlay"></div>
+        </div>
+        <div class="scene-panel">
+          <div class="scene-badge">Scene 2 — The Way Forward</div>
+          <div class="scene-text">${escapeHtml(loc.scene2)}</div>
+          <div class="socket-row">
+            <div class="tool-socket" id="tool-socket">?</div>
+            <div class="socket-prompt">Click a tool from your inventory on the right to use it here.</div>
+          </div>
+          <div class="scene-actions">
+            <button class="btn btn-secondary" onclick="goToMap()">Leave</button>
+          </div>
+        </div>
+      </div>
+      ${renderInventorySidebar(loc, true)}
+    `;
+  }
+
+  // ---------- Scene 3: Hidden treasure hunt ----------
+  function renderScene3(loc, isCompleted) {
+    const sceneImg = loc.image2 || loc.image;
+    const imgHtml = sceneImg
+      ? `<img class="scene-image" src="${escapeHtml(sceneImg)}" alt="${escapeHtml(loc.name)}"
+           onerror="this.style.display='none'; var fb=this.nextElementSibling; if(fb) fb.style.display='flex';">
+         <div class="scene-image-fallback" style="display:none;">${loc.fallback}</div>`
+      : `<div class="scene-image-fallback">${loc.fallback}</div>`;
+
+    const hiddenHtml = !isCompleted
+      ? `<button class="hidden-spot" style="left: ${loc.hiddenX}%; top: ${loc.hiddenY}%;"
+               onclick="collectTreasure()" aria-label="Collect hidden treasure">
+           <div class="hidden-spot-icon">${loc.treasureEmoji}</div>
+         </button>`
+      : '';
+
+    return `
+      <div class="scene-area">
+        <div class="scene-image-wrap">
+          ${imgHtml}
+          <div class="scene-overlay"></div>
+          ${hiddenHtml}
+        </div>
+        <div class="scene-panel">
+          <div class="scene-badge">Scene 3 — The Hunt</div>
+          <div class="scene-text">${escapeHtml(loc.scene3)} <em>Look closely — a faint glow marks the spot.</em></div>
+          <div class="scene-actions">
+            <button class="btn btn-secondary" onclick="goToMap()">Leave</button>
+          </div>
+        </div>
+      </div>
+      ${renderInventorySidebar(loc, false)}
+    `;
+  }
+
+  // ---------- Inventory sidebar (used by Scene 2 & 3) ----------
+  function renderInventorySidebar(loc, isToolActive) {
+    const tools = Array.from(state.inventory);
+    const isActive = isToolActive && !state.completed.has(loc.id);
+
+    let listHtml;
+    if (tools.length === 0) {
+      listHtml = '<div class="inv-hint">No tools yet</div>';
+    } else if (isActive) {
+      listHtml = '<div class="inv-list">' + tools.map(t => `
+        <button class="inv-tool clickable" onclick="useTool('${t.replace(/'/g, "\\'")}')">
+          <span class="inv-tool-emoji">${TOOL_EMOJI[t] || '?'}</span>
+          <span class="inv-tool-name">${escapeHtml(t)}</span>
+        </button>
+      `).join('') + '</div><div class="inv-hint">Click the right tool to use it.</div>';
+    } else {
+      listHtml = '<div class="inv-list">' + tools.map(t => `
+        <div class="inv-tool">
+          <span class="inv-tool-emoji">${TOOL_EMOJI[t] || '?'}</span>
+          <span class="inv-tool-name">${escapeHtml(t)}</span>
+        </div>
+      `).join('') + '</div>';
+    }
+
+    return `
+      <aside class="location-inventory">
+        <div class="inv-section-title">Your Tools</div>
+        ${listHtml}
+      </aside>
+    `;
+  }
+
+  // ---------- Photo swap (thumbnail click) ----------
+  function swapPhoto(idx, src, label) {
+    const img = document.getElementById('photo-main-img');
+    const fb = document.getElementById('photo-fallback');
+    if (!img) return;
+    img.style.display = '';
+    if (fb) fb.style.display = 'none';
+    img.src = src;
+    img.alt = label;
+    document.querySelectorAll('.photo-thumb').forEach((t, i) => {
+      t.classList.toggle('active', i === idx);
+    });
+  }
+
+  // ---------- Lightbox ----------
+  function openLightbox(src, caption) {
+    if (!src) return;
+    const root = $('lightbox-root');
+    root.innerHTML = `
+      <div class="lightbox" onclick="closeLightbox()">
+        <img src="${escapeHtml(src)}" alt="${escapeHtml(caption || '')}" onclick="event.stopPropagation();">
+        <button class="lightbox-close" onclick="closeLightbox()" aria-label="Close enlarged photo">✕</button>
+        ${caption ? `<div class="lightbox-caption">${escapeHtml(caption)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function closeLightbox() {
+    $('lightbox-root').innerHTML = '';
+  }
+
+  // ---------- Credits ----------
+  function showCredits() {
+    const photos = [
+      ['Spanish Ship Wreck',  'Robert Salmon, Ship in Storm (public domain)',           'https://commons.wikimedia.org/wiki/File:Robert_Salmon_-_Ship_in_Storm.jpg'],
+      ['Spanish Ship Wreck',  'Sinking Ship in Stormy Waters (Library of Congress)',    'https://commons.wikimedia.org/wiki/File:Sinking_ship_in_stormy_waters_LCCN2003671662.jpg'],
+      ['Machu Picchu',        'Machu Picchu wide view (Wikimedia Commons)',             'https://commons.wikimedia.org/wiki/File:Machu_picchu_grande.jpg'],
+      ['Machu Picchu',        'Intihuatana stone (Wikimedia Commons)',                  'https://commons.wikimedia.org/wiki/File:Machupicchu_intihuatana.JPG'],
+      ['Vilcabamba',          'Espiritu Pampa, overgrown house (Wikimedia Commons)',    'https://commons.wikimedia.org/wiki/File:Espiritu_Pampa_Archaeological_site_-_overgrown_house.jpg'],
+      ['Vilcabamba',          'Espiritu Pampa, restored house (Wikimedia Commons)',     'https://commons.wikimedia.org/wiki/File:Espiritu_Pampa_Archaeological_site_-_restored_house.jpg'],
+      ['Sacsayhuaman',        'Sacsayhuamán by Diego Delso (CC BY-SA 4.0)',             'https://commons.wikimedia.org/wiki/File:Sacsayhuam%C3%A1n,_Cusco,_Per%C3%BA,_2015-07-31,_DD_01.JPG'],
+      ['Sacsayhuaman',        'Sacsayhuamán close-up by Diego Delso (CC BY-SA 4.0)',    'https://commons.wikimedia.org/wiki/File:Sacsayhuam%C3%A1n,_Cusco,_Per%C3%BA,_2015-07-31,_DD_05.JPG'],
+      ['Maras Moray',         'Moray terraces (Wikimedia Commons)',                     'https://commons.wikimedia.org/wiki/File:Peru_-_Cusco_Sacred_Valley_%26_Incan_Ruins_058_-_decending_the_steps_into_Moray_(6948770220).jpg'],
+      ['Maras Moray',         'Moray, second view (Wikimedia Commons)',                 'https://commons.wikimedia.org/wiki/File:Peru_-_Sacred_Valley_%26_Incan_Ruins_277_-_Moray_(8118164055).jpg'],
+      ['Coricancha',          'Coricancha exterior (Wikimedia Commons)',                'https://commons.wikimedia.org/wiki/File:Coricancha.JPG'],
+      ['Coricancha',          'Coricancha interior by Diego Delso (CC BY-SA 4.0)',      'https://commons.wikimedia.org/wiki/File:Coricancha,_Cusco,_Per%C3%BA,_2015-07-31,_DD_68.JPG'],
+      ['Chan Chan',           'Chan Chan fishnet ruins (Wikimedia Commons)',            'https://commons.wikimedia.org/wiki/File:Chanchan_fishnet_ruins.JPG'],
+      ['Chan Chan',           'Vast adobe ruins at Chan Chan (Wikimedia Commons)',      'https://commons.wikimedia.org/wiki/File:Vast_Abobe_Ruins_at_Chan_Chan.JPG'],
+      ['Caral',               'Caral pyramids (Wikimedia Commons)',                     'https://commons.wikimedia.org/wiki/File:Caral_Peru.JPG'],
+      ['Caral',               'Caral close-up (Wikimedia Commons)',                     'https://commons.wikimedia.org/wiki/File:Caral_1.JPG'],
+      ['Sacred Valley',       'Pisac terraces (Wikimedia Commons)',                     'https://commons.wikimedia.org/wiki/File:Pisac_Terrassen_-_Terraces_of_Pisac.jpg'],
+      ['Sacred Valley',       'Pisac valley view, 2023 (Wikimedia Commons)',            'https://commons.wikimedia.org/wiki/File:Pisac,_vista_del_valle,_2023_(01).jpg']
+    ];
+
+    const photoListHtml = photos.map(([loc, desc, url]) => `
+      <div class="credit-item">
+        <span class="credit-label">${escapeHtml(loc)}</span>
+        <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(desc)}</a>
+      </div>
+    `).join('');
+
+    const root = $('modal-root');
+    _modalOnClose = null;
+    root.innerHTML = `
+      <div class="modal-backdrop" onclick="if(event.target===this) closeModal();">
+        <div class="modal credits-modal" role="dialog" aria-modal="true" aria-label="Credits">
+          <div class="modal-emoji">📜</div>
+          <div class="modal-title">Credits &amp; Sources</div>
+          <div class="credits-intro">
+            All site photos are sourced from Wikimedia Commons under public-domain or Creative Commons licenses. Click a link to view the original file page with full attribution.
+          </div>
+
+          <div class="credits-section-title">Site Photographs</div>
+          ${photoListHtml}
+
+          <div class="credits-section-title">Map &amp; Tiles</div>
+          <div class="credit-item">
+            <span class="credit-label">Map Library</span>
+            <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet (open-source)</a>
+          </div>
+          <div class="credit-item">
+            <span class="credit-label">Map Tiles</span>
+            <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO Voyager</a>, data ©
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors
+          </div>
+
+          <div class="credits-section-title">Game Concept</div>
+          <div class="credit-item">
+            Inspired by the original <em>Inca Treasure</em> by Planeta 42. This independent educational recreation uses different artwork and original text written for classroom use.
+          </div>
+
+          <div style="text-align: center;">
+            <button class="btn btn-primary" onclick="closeModal()">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function advanceScene() {
+    if (state.busy) return;
+    state.currentScene = 2;
+    renderLocation();
+  }
+
+  function useTool(toolName) {
+    if (state.busy) return;
+    const loc = LOCATIONS[state.currentLocation];
+    if (!loc || state.completed.has(loc.id)) return;
+
+    const socket = $('tool-socket');
+    if (!socket) return;
+
+    if (toolName === loc.tool) {
+      // Correct tool
+      state.busy = true;
+      socket.textContent = TOOL_EMOJI[toolName] || '?';
+      socket.classList.remove('error');
+      socket.classList.add('success');
+
+      setTimeout(() => {
+        let body = 'The way is clear.';
+        if (loc.gives) {
+          state.inventory.add(loc.gives);
+          body += ` You also found a <strong>${escapeHtml(loc.gives)}</strong> here, left by a previous explorer.`;
+        } else if (loc.firstToFind) {
+          body += ' <em>No item is found here — you are the first person to ever reach this place.</em>';
+        }
+
+        showModal({
+          type: 'success',
+          emoji: '✨',
+          title: 'The Path Opens',
+          body: body,
+          onClose: () => {
+            state.busy = false;
+            state.currentScene = 3;
+            renderLocation();
+          }
+        });
+      }, 700);
+    } else {
+      // Wrong tool
+      socket.classList.remove('success');
+      socket.classList.add('error');
+      setTimeout(() => socket.classList.remove('error'), 600);
+
+      showModal({
+        type: 'error',
+        emoji: '✕',
+        title: 'Not Quite',
+        body: `The <strong>${escapeHtml(toolName)}</strong> won't help here. Re-read the clue and try a different tool — or leave and find what you need elsewhere.`,
+        onClose: () => {}
+      });
+    }
+  }
+
+  function collectTreasure() {
+    if (state.busy) return;
+    const loc = LOCATIONS[state.currentLocation];
+    if (!loc || state.completed.has(loc.id)) return;
+
+    state.busy = true;
+    state.treasures.push({ name: loc.treasure, emoji: loc.treasureEmoji });
+    state.completed.add(loc.id);
+
+    // Pop animation
+    const pop = document.createElement('div');
+    pop.className = 'treasure-pop';
+    pop.textContent = loc.treasureEmoji;
+    document.body.appendChild(pop);
+    setTimeout(() => pop.remove(), 1500);
+
+    // Hide the spot immediately
+    const spot = document.querySelector('.hidden-spot');
+    if (spot) spot.style.display = 'none';
+
+    setTimeout(() => {
+      showModal({
+        type: 'success',
+        emoji: loc.treasureEmoji,
+        title: 'Treasure Found!',
+        body: `You have recovered the <strong>${escapeHtml(loc.treasure)}</strong>.`,
+        onClose: () => {
+          state.busy = false;
+          if (state.treasures.length >= 10) {
+            showWinScreen();
+          } else {
+            goToMap();
+          }
+        }
+      });
+    }, 500);
+  }
+
+  // ---------- Modal ----------
+  let _modalOnClose = null;
+
+  function showModal({ type, emoji, title, body, onClose }) {
+    _modalOnClose = onClose || null;
+    const root = $('modal-root');
+    root.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal ${type || ''}" role="dialog" aria-modal="true">
+          <div class="modal-emoji">${emoji}</div>
+          <div class="modal-title">${escapeHtml(title)}</div>
+          <div class="modal-body">${body}</div>
+          <button class="btn btn-primary" onclick="closeModal()">Continue</button>
+        </div>
+      </div>
+    `;
+    // Auto-focus the continue button
+    const btn = root.querySelector('button');
+    if (btn) setTimeout(() => btn.focus(), 50);
+  }
+
+  function closeModal() {
+    const cb = _modalOnClose;
+    _modalOnClose = null;
+    $('modal-root').innerHTML = '';
+    if (cb) cb();
+  }
+
+  // Keyboard: Escape closes lightbox first, then modal. Enter dismisses modal.
+  document.addEventListener('keydown', (e) => {
+    if ($('lightbox-root').innerHTML !== '') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeLightbox();
+        return;
+      }
+    }
+    if ($('modal-root').innerHTML !== '') {
+      if (e.key === 'Enter' || e.key === 'Escape') {
+        e.preventDefault();
+        closeModal();
+      }
+    }
+  });
+
+  // ---------- Win ----------
+  function showWinScreen() {
+    const grid = $('win-treasures');
+    grid.innerHTML = state.treasures.map((t, i) => `
+      <div class="treasure-card" style="animation-delay: ${i * 0.07}s">
+        <div class="treasure-card-emoji">${t.emoji}</div>
+        <div class="treasure-card-name">${escapeHtml(t.name)}</div>
+      </div>
+    `).join('');
+    showScreen('win-screen');
+  }
+
+  // ---------- Init ----------
+  // Pre-render map data so it's ready the moment the player clicks Start
+  document.addEventListener('DOMContentLoaded', () => {
+    renderMap();
+  });
+
+  // Expose all inline-handler functions to global scope
+  window.startGame = startGame;
+  window.goToMap = goToMap;
+  window.resetGame = resetGame;
+  window.enterLocation = enterLocation;
+  window.advanceScene = advanceScene;
+  window.useTool = useTool;
+  window.collectTreasure = collectTreasure;
+  window.closeModal = closeModal;
+  window.swapPhoto = swapPhoto;
+  window.openLightbox = openLightbox;
+  window.closeLightbox = closeLightbox;
+  window.showCredits = showCredits;
+  </script>
+</body>
+</html>
